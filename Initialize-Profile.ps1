@@ -50,7 +50,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$scriptVersion = '1.5.1'
+$scriptVersion = '1.5.2'
 $repo = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
 
@@ -183,6 +183,28 @@ if ($changed) {
 }
 
 # ---- Power BI ----
+function Get-TemplateHash {
+    # Fingerprint of a report template folder: the files' paths and contents, line endings
+    # ignored. Caches and draft DAX queries do not count.
+    param([string]$Folder)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $root = (Resolve-Path -LiteralPath $Folder).Path.TrimEnd('\', '/')
+        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object {
+                [pscustomobject]@{ Rel = $_.FullName.Substring($root.Length + 1).Replace('\', '/'); Full = $_.FullName }
+            } | Where-Object { $_.Rel -notmatch '(^|/)\.pbi/(cache\.abf|localSettings\.json)$' -and $_.Rel -notmatch '(^|/)DAXQueries/' } | Sort-Object Rel)
+        $sb = New-Object System.Text.StringBuilder
+        foreach ($f in $files) {
+            $bytes = [System.IO.File]::ReadAllBytes($f.Full)
+            if ($f.Rel -match '\.(json|pbip|pbir|pbism|platform|tmdl|dax)$') {
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes(([System.Text.Encoding]::UTF8.GetString($bytes) -replace "`r`n", "`n"))
+            }
+            [void]$sb.Append($f.Rel).Append(':').Append(([System.BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '')).Append("`n")
+        }
+        return ([System.BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($sb.ToString()))) -replace '-', '')
+    } finally { $sha.Dispose() }
+}
+
 function ConvertTo-JsonText {
     # Text as it must appear inside a JSON string (without the quotes).
     param([string]$Text)
@@ -217,18 +239,30 @@ if ($data.Contains('PowerBI') -and $null -ne $data['PowerBI']) {
 
         $localRoot = Join-Path $repo 'powerbi-local'
         $reportFolder = Join-Path $localRoot $name
+        $pbBackup = $null
         if (Test-Path -LiteralPath $reportFolder) {
+            if (Get-Process -Name 'PBIDesktop' -ErrorAction SilentlyContinue) {
+                throw 'Power BI Desktop is running. Save your work, close Power BI Desktop and run this script again (the prepared report is replaced).'
+            }
             # Keep the previous copy: it may hold changes made in Power BI Desktop.
             $backupRoot = Join-Path $localRoot '_backup'
             if (-not (Test-Path -LiteralPath $backupRoot)) { [void](New-Item -ItemType Directory -Path $backupRoot) }
-            $backup = Join-Path $backupRoot ('{0}-{1}' -f $name, (Get-Date).ToString('yyyyMMdd-HHmmss', $inv))
-            Move-Item -LiteralPath $reportFolder -Destination $backup
-            Write-Host ('Previous Power BI copy moved to {0}' -f $backup) -ForegroundColor Yellow
+            $pbBackup = Join-Path $backupRoot ('{0}-{1}' -f $name, (Get-Date).ToString('yyyyMMdd-HHmmss', $inv))
+            Move-Item -LiteralPath $reportFolder -Destination $pbBackup
+            Write-Host ('Previous Power BI copy moved to {0}' -f $pbBackup) -ForegroundColor Yellow
         }
         [void](New-Item -ItemType Directory -Path $reportFolder -Force)
         Copy-Item -Path (Join-Path $template 'RoomStats.Report') -Destination (Join-Path $reportFolder "$name.Report") -Recurse -Force
         Copy-Item -Path (Join-Path $template 'RoomStats.SemanticModel') -Destination (Join-Path $reportFolder "$name.SemanticModel") -Recurse -Force
         Copy-Item -LiteralPath (Join-Path $template 'RoomStats.pbip') -Destination (Join-Path $reportFolder "$name.pbip")
+        # Draft DAX queries are not part of the template: keep the ones of the previous copy.
+        if ($pbBackup) {
+            $oldQueries = Join-Path (Join-Path $pbBackup "$name.SemanticModel") 'DAXQueries'
+            if (Test-Path -LiteralPath $oldQueries) {
+                Copy-Item -Path $oldQueries -Destination (Join-Path $reportFolder "$name.SemanticModel") -Recurse -Force
+                Write-Host 'DAX queries of the previous copy kept.' -ForegroundColor Green
+            }
+        }
 
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         $textExt = @('.json', '.pbip', '.pbir', '.pbism', '.platform', '.tmdl', '.dax')
@@ -260,6 +294,9 @@ if ($data.Contains('PowerBI') -and $null -ne $data['PowerBI']) {
             Copy-Item -LiteralPath $theme -Destination $themeTarget -Force
             Write-Host ('Theme: {0}' -f (Split-Path $theme -Leaf)) -ForegroundColor Green
         }
+        # Record which template this copy was made from (checked by tools\Save-PowerBITemplate.ps1).
+        $stamp = [ordered]@{ TemplateHash = (Get-TemplateHash $template); CreatedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss', $inv); Profile = (Split-Path $profilePath -Leaf); Version = $scriptVersion }
+        [System.IO.File]::WriteAllText((Join-Path $reportFolder '.roomstats-template.json'), (ConvertTo-Json $stamp), $utf8NoBom)
         Write-Host ('Power BI report prepared: {0}' -f (Join-Path $reportFolder "$name.pbip")) -ForegroundColor Green
     }
 }

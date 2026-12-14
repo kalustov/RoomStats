@@ -82,7 +82,9 @@ OneDrive with "Add shortcut to My files"). A regular update:
 The data is copied only when every room and month was read.
 
 Changed the report in Power BI Desktop (pages, visuals, measures)? Save it, close Desktop and
-bring the changes back into the template, without your organization's values:
+bring the changes back into the template, without your organization's values. The script stops
+without changing anything if Desktop is still running or if the template changed since your copy
+was prepared (after `git pull`, run `Initialize-Profile.ps1` again before editing the report):
 
 ```powershell
 .\tools\Save-PowerBITemplate.ps1 ..\profiles\my.profile.psd1

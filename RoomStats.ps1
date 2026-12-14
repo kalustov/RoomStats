@@ -152,7 +152,7 @@
     Rebuild the workbook of an existing run (choose it from a list).
 
 .NOTES
-    Version 1.5.1. Meeting subjects and organizers are personal data: share reports
+    Version 1.5.2. Meeting subjects and organizers are personal data: share reports
     accordingly.
 #>
 [CmdletBinding()]
@@ -193,7 +193,7 @@ $ErrorActionPreference = 'Stop'
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-$script:ScriptVersion = '1.5.1'
+$script:ScriptVersion = '1.5.2'
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $script:Inv = [System.Globalization.CultureInfo]::InvariantCulture
 $script:IsPS7 = $PSVersionTable.PSVersion.Major -ge 6

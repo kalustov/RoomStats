@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.2 — 2026-12-14
+
+- `tools\Save-PowerBITemplate.ps1` is safe to run at any time; it changes nothing when:
+  - Power BI Desktop is running;
+  - the template changed after the prepared copy was made (for example after `git pull` or a
+    new release), so the copy would undo the newer template. `-Force` skips this check.
+- `Initialize-Profile.ps1` records in the prepared copy (`.roomstats-template.json`) which
+  template it was made from; copies made by earlier versions must be prepared again. It refuses to
+  replace a prepared copy while Power BI Desktop is running.
+- Draft DAX queries (DAXQueries) are no longer part of the template: `Save-PowerBITemplate.ps1`
+  leaves them out, and `Initialize-Profile.ps1` keeps those of the previous copy.
+- `Save-PowerBITemplate.ps1` writes line endings as CRLF, like the template (Power BI Desktop
+  sometimes writes LF, which showed files as changed in `git status`).
+- `Save-PowerBITemplate.ps1` keeps the old template until the new one is in place and restores it
+  if copying fails.
+
 ## 1.5.1 — 2026-12-14
 
 - Power BI report template in `powerbi/template` (PBIP): pages Overview, Patterns, Organizers and

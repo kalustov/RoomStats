@@ -10,11 +10,23 @@
 
       - the values of the profile are replaced by placeholders again;
       - the theme of the template is kept (the profile's theme is not copied into the template);
-      - Power BI caches (.pbi\cache.abf, .pbi\localSettings.json) are left out;
+      - Power BI caches (.pbi\cache.abf, .pbi\localSettings.json) and draft DAX queries
+        (DAXQueries) are left out; line endings are written as CRLF, like the template;
       - the result is checked with tools\Test-PublicTree.ps1 (Publish.ForbiddenWords of the profile)
         before powerbi\template is replaced. If anything is found, the template is not changed.
 
-    Save the report in Power BI Desktop and close it before running this script.
+    The script refuses to run (nothing is changed) when:
+      - Power BI Desktop is running: save your work and close it first;
+      - the template changed after the prepared copy was made (for example after 'git pull' or
+        a new release): changes in the copy would undo the newer template. Run
+        Initialize-Profile.ps1 to get a fresh copy and make your changes there again, or use
+        -Force if you are sure the copy should replace the template.
+
+    The old template is kept until the new one is in place; if copying fails it is restored.
+
+.PARAMETER Force
+    Skip the check for a newer template. Power BI Desktop must
+    still be closed, and the check for private words always runs.
 
 .PARAMETER ProfileFile
     The profile used to prepare the report.
@@ -29,7 +41,8 @@
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string]$ProfileFile,
-    [string]$Source
+    [string]$Source,
+    [switch]$Force
 )
 
 Set-StrictMode -Version Latest
@@ -59,6 +72,43 @@ function ConvertTo-JsonText {
     return $j.Substring(1, $j.Length - 2)
 }
 
+function Get-TemplateHash {
+    # Fingerprint of a report template folder: the files' paths and contents, line endings
+    # ignored. Caches and draft DAX queries do not count.
+    param([string]$Folder)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $root = (Resolve-Path -LiteralPath $Folder).Path.TrimEnd('\', '/')
+        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object {
+                [pscustomobject]@{ Rel = $_.FullName.Substring($root.Length + 1).Replace('\', '/'); Full = $_.FullName }
+            } | Where-Object { $_.Rel -notmatch '(^|/)\.pbi/(cache\.abf|localSettings\.json)$' -and $_.Rel -notmatch '(^|/)DAXQueries/' } | Sort-Object Rel)
+        $sb = New-Object System.Text.StringBuilder
+        foreach ($f in $files) {
+            $bytes = [System.IO.File]::ReadAllBytes($f.Full)
+            if ($f.Rel -match '\.(json|pbip|pbir|pbism|platform|tmdl|dax)$') {
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes(([System.Text.Encoding]::UTF8.GetString($bytes) -replace "`r`n", "`n"))
+            }
+            [void]$sb.Append($f.Rel).Append(':').Append(([System.BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '')).Append("`n")
+        }
+        return ([System.BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($sb.ToString()))) -replace '-', '')
+    } finally { $sha.Dispose() }
+}
+
+# ---- Checks before anything is changed ----
+if (Get-Process -Name 'PBIDesktop' -ErrorAction SilentlyContinue) {
+    throw 'Power BI Desktop is running. Save your work, close Power BI Desktop and run this script again.'
+}
+$stampFile = Join-Path $Source '.roomstats-template.json'
+if (-not $Force) {
+    if (-not (Test-Path -LiteralPath $stampFile)) {
+        throw ("{0} was not made by Initialize-Profile.ps1 1.5.2 or later, so it is not known which template it came from. Run Initialize-Profile.ps1 (your copy is kept in powerbi-local\_backup), or use -Force." -f $Source)
+    }
+    $stamp = [System.IO.File]::ReadAllText($stampFile) | ConvertFrom-Json
+    if ($stamp.TemplateHash -ne (Get-TemplateHash $template)) {
+        throw ("The template changed after this copy was made ({0}), for example by 'git pull' or a new release. Saving the copy would undo those changes. Run Initialize-Profile.ps1 to get a fresh copy (yours is kept in powerbi-local\_backup) and make your changes there again; or use -Force if the copy should replace the template." -f $stamp.CreatedAt)
+    }
+}
+
 # ---- Copy to a temporary folder, without caches ----
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ('RoomStats-template-' + [guid]::NewGuid().ToString('N'))
 $new = Join-Path $work 'template'
@@ -70,6 +120,8 @@ try {
     Get-ChildItem -LiteralPath $new -Recurse -File -Force |
         Where-Object { $_.Name -in @('cache.abf', 'localSettings.json') -and $_.Directory.Name -eq '.pbi' } |
         Remove-Item -Force
+    $queries = Join-Path (Join-Path $new 'RoomStats.SemanticModel') 'DAXQueries'
+    if (Test-Path -LiteralPath $queries) { Remove-Item -LiteralPath $queries -Recurse -Force }
 
     # ---- Values back to placeholders ----
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -95,6 +147,8 @@ try {
             $t = & $replace $t ('"displayName": "{0}"' -f (ConvertTo-JsonText $title)) '"displayName": "@@RS:ReportTitle@@"' 'ReportTitle'
             if ($footnote) { $t = & $replace $t ('"value": "{0}"' -f (ConvertTo-JsonText $footnote)) '"value": "@@RS:Footnote@@"' 'Footnote' }
         }
+        # Same line endings as the template (Power BI Desktop sometimes writes LF).
+        $t = $t -replace '\r?\n', "`r`n"
         if ($t -ne $orig) { [System.IO.File]::WriteAllText($f.FullName, $t, $utf8NoBom) }
     }
     $expected = @{ ReportName = 2; ReportTitle = 2; SiteUrl = 1; DataPath = 1 }
@@ -121,9 +175,22 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The template was NOT changed: remove the words listed above from the report (or check the profile) and run this script again.' }
 
     # ---- Replace the template ----
-    # Copy, not move: the temporary folder may be on another drive.
-    Remove-Item -LiteralPath $template -Recurse -Force
-    Copy-Item -Path $new -Destination $template -Recurse -Force
+    # Keep the old template until the new one is complete. Copy, not move: the temporary
+    # folder may be on another drive.
+    $old = '{0}.old-{1}' -f $template, (Get-Date).ToString('yyyyMMdd-HHmmss')
+    Rename-Item -LiteralPath $template -NewName (Split-Path $old -Leaf)
+    try {
+        Copy-Item -Path $new -Destination $template -Recurse -Force
+    } catch {
+        if (Test-Path -LiteralPath $template) { Remove-Item -LiteralPath $template -Recurse -Force }
+        Rename-Item -LiteralPath $old -NewName (Split-Path $template -Leaf)
+        throw ('Copying the new template failed; the old template was restored. {0}' -f $_.Exception.Message)
+    }
+    Remove-Item -LiteralPath $old -Recurse -Force
+
+    # The copy now matches the template.
+    $newStamp = [ordered]@{ TemplateHash = (Get-TemplateHash $template); CreatedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss'); Profile = (Split-Path $profilePath -Leaf); Version = '1.5.2' }
+    [System.IO.File]::WriteAllText($stampFile, (ConvertTo-Json $newStamp), (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ('Template updated: {0}' -f $template) -ForegroundColor Green
     Write-Host 'Review the changes with: git status; git diff --stat' -ForegroundColor Cyan
 } finally {
