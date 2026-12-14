@@ -1,5 +1,11 @@
 # Changelog
 
+## Documentation — 2026-12-14
+
+- New `docs/UserGuide.md` and `docs/PowerBIGuide.md` (English, with PDF versions), written for
+  1.5.2: profiles, `Initialize-Profile.ps1`, the Power BI template and
+  `Save-PowerBITemplate.ps1`; all examples use the fictional organization Contoso.
+
 ## 1.5.2 — 2026-12-14
 
 - `tools\Save-PowerBITemplate.ps1` is safe to run at any time; it changes nothing when:

@@ -16,6 +16,13 @@ holidays recalculates everything. The same data can feed a Power BI report.
   are taken into account.
 - **Everything stays on your computer.**
 
+## Documentation
+
+- [User Guide](docs/UserGuide.md) ([PDF](docs/UserGuide.pdf)): setup, profiles, rooms and period,
+  interrupted runs, the workbook, Power BI updates, parameters, troubleshooting.
+- [Power BI Guide](docs/PowerBIGuide.md) ([PDF](docs/PowerBIGuide.pdf)): preparing and publishing
+  the report, the Power BI service, the data model, changing the report.
+
 ## Requirements
 
 - Windows 10 or 11, PowerShell 7 (recommended) or Windows PowerShell 5.1
