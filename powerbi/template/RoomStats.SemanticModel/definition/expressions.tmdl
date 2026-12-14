@@ -1,0 +1,159 @@
+expression Settings_Lines =
+		let
+		    Config = DataRoot{[Name = "config"]}[Content],
+		    Source = Lines.FromBinary(Config{[Name = "RoomStats.settings.psd1"]}[Content], null, null, 65001),
+		    Clean = List.Transform(Source, each Text.Trim(Text.Replace(_, Character.FromNumber(65279), ""))),
+		    Lines = List.Select(Clean, each _ <> "" and not Text.StartsWith(_, "#"))
+		in
+		    Lines
+	lineageTag: ea510122-20d3-4e7c-822a-df6b5e6879b9
+
+	annotation PBI_ResultType = List
+
+expression WorkStart =
+		let
+		    Line = List.First(List.Select(Settings_Lines, each Text.StartsWith(_, "WorkStart")), "WorkStart = 9"),
+		    Value = Number.From(Text.Trim(Text.Split(Text.AfterDelimiter(Line, "="), "#"){0}))
+		in
+		    Value
+	lineageTag: 52974dac-69b9-4e51-b112-00cefc5dbfa4
+
+	annotation PBI_ResultType = Number
+
+expression WorkEnd =
+		let
+		    Line = List.First(List.Select(Settings_Lines, each Text.StartsWith(_, "WorkEnd")), "WorkEnd = 18"),
+		    Value = Number.From(Text.Trim(Text.Split(Text.AfterDelimiter(Line, "="), "#"){0}))
+		in
+		    Value
+	lineageTag: 54cb649c-3c57-45ab-81cc-205b3f33c16c
+
+	annotation PBI_ResultType = Number
+
+expression Holidays =
+		let
+		    Candidates = List.Select(Settings_Lines, each Text.StartsWith(_, "'") and Text.Contains(_, "=")),
+		    Records = List.Transform(Candidates, (line) =>
+		        try
+		            let
+		                d = #date(Number.From(Text.Middle(line, 1, 4)), Number.From(Text.Middle(line, 6, 2)), Number.From(Text.Middle(line, 9, 2))),
+		                name = Text.Replace(Text.Trim(Text.Trim(Text.AfterDelimiter(line, "=")), "'"), "''", "'")
+		            in
+		                if Date.Year(d) > 0 then [Date = d, Name = name] else null
+		        otherwise null),
+		    Valid = List.RemoveNulls(Records),
+		    Result = Table.FromRecords(Valid, type table [Date = date, Name = text])
+		in
+		    Result
+	lineageTag: 98ad8ec0-ca77-45b2-b3e3-4be8528874e4
+
+	annotation PBI_ResultType = Table
+
+expression RoomUnits =
+		let
+		    WithUnits = Table.AddColumn(Runs, "Units", each Record.ToTable([Progress][Units])),
+		    Units = Table.ExpandTableColumn(Table.SelectColumns(WithUnits, {"Units"}), "Units", {"Value"}),
+		    Fields = Table.ExpandRecordColumn(Units, "Value", {"Room", "Address", "Month", "Status"}),
+		    Done = Table.SelectRows(Fields, each [Status] = "done"),
+		    Lower = Table.TransformColumns(Done, {{"Address", Text.Lower, type text}}),
+		    Renamed = Table.RenameColumns(Lower, {{"Address", "RoomAddress"}}),
+		    RunUnits = Table.SelectColumns(Renamed, {"RoomAddress", "Room", "Month"}),
+		    FinalUnits = Table.SelectColumns(Final, {"RoomAddress", "Room", "Month"}),
+		    // Final months first, so they win over the same month from a run
+		    All = Table.Buffer(Table.Combine({FinalUnits, RunUnits})),
+		    Result = Table.Distinct(All, {"RoomAddress", "Month"})
+		in
+		    Result
+	lineageTag: 43c36417-49b2-45db-92bd-8b73c76b9c17
+
+	annotation PBI_ResultType = Table
+
+expression SiteUrl = "@@RS:SiteUrl@@" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=false]
+	lineageTag: fdd196a1-1e95-4bc3-a2dc-ef51a15073a8
+
+	annotation PBI_ResultType = Text
+
+expression DataPath = "@@RS:DataPath@@" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=false]
+	lineageTag: b313cfa1-c136-46b3-9086-3183422499fa
+
+	annotation PBI_ResultType = Text
+
+expression DataRoot =
+		let
+		    Source = SharePoint.Contents(SiteUrl, [ApiVersion = 15]),
+		    Folder = List.Accumulate(Text.Split(DataPath, "/"), Source, (t, name) => t{[Name = name]}[Content])
+		in
+		    Folder
+	lineageTag: b21a6e40-6d63-4cd8-b79c-5d5407278b1e
+
+	annotation PBI_ResultType = Table
+
+expression Runs =
+		let
+		    Out = DataRoot{[Name = "out"]}[Content],
+		    Folders = Table.SelectRows(Out, each Text.StartsWith([Name], "run_")
+		        and not Text.Contains([Name], "_old_") and Value.Is([Content], type table)),
+		    WithProgress = Table.AddColumn(Folders, "Progress", each
+		        let f = Table.SelectRows([Content], (r) => r[Name] = "progress.json")
+		        in if Table.IsEmpty(f) then null else Json.Document(f{0}[Content], 65001)),
+		    // "1.3.0" -> 10300; runs of versions before 1.3.0 stored months cut to the period
+		    VersionNumber = (v as text) as number =>
+		        let p = List.Transform(Text.Split(v, "."), each try Number.From(_) otherwise 0) & {0, 0, 0}
+		        in p{0} * 10000 + p{1} * 100 + p{2},
+		    Runs = Table.SelectRows(WithProgress, each [Progress] <> null
+		        and VersionNumber(Text.From(Record.FieldOrDefault([Progress], "Version", "0"))) >= 10300)
+		in
+		    Runs
+	lineageTag: 3854f708-7461-4af9-ac5d-ce4962fbf553
+
+	annotation PBI_ResultType = Table
+
+expression Final =
+		let
+		    Out = DataRoot{[Name = "out"]}[Content],
+		    Store = try Out{[Name = "final"]}[Content]{[Name = "v1"]}[Content] otherwise null,
+		    Files = if Store = null then #table({"Name", "Extension", "Content"}, {})
+		        else Table.SelectColumns(Store, {"Name", "Extension", "Content"}),
+		    WithBase = Table.AddColumn(Files, "Base", each Text.BeforeDelimiter([Name], ".", {0, RelativePosition.FromEnd})),
+		    Json = Table.SelectRows(WithBase, each [Extension] = ".json"),
+		    Csv = Table.SelectColumns(Table.SelectRows(WithBase, each [Extension] = ".csv"), {"Base", "Content"}),
+		    WithMeta = Table.AddColumn(Json, "Meta", each Json.Document([Content], 65001)),
+		    Valid = Table.SelectRows(WithMeta, each Text.EndsWith([Base], "_" & [Meta][Month])),
+		    Joined = Table.NestedJoin(Valid, {"Base"}, Csv, {"Base"}, "Csv", JoinKind.Inner),
+		    Result = Table.FromRecords(Table.TransformRows(Joined, (r) => [
+		        RoomAddress = Text.Lower(r[Meta][RoomAddress]), Room = r[Meta][Room], Month = r[Meta][Month],
+		        Name = r[Base] & ".csv", Data = r[Csv]{0}[Content],
+		        ReadAt = try DateTime.FromText(r[Meta][ReadAt], [Format = "yyyy-MM-ddTHH:mm:ss", Culture = "en-US"]) otherwise null]),
+		        type table [RoomAddress = text, Room = text, Month = text, Name = text, Data = binary, ReadAt = nullable datetime]),
+		    Unique = Table.Distinct(Result, {"RoomAddress", "Month"})
+		in
+		    Unique
+	lineageTag: 67d5dfff-b6ee-4b83-91f4-dd9a511809c3
+
+	annotation PBI_ResultType = Table
+
+expression Unavailable =
+		let
+		    Out = DataRoot{[Name = "out"]}[Content],
+		    File = Table.SelectRows(Out, each [Name] = "unavailable.csv"),
+		    Source = if Table.IsEmpty(File) then #table({"RoomAddress", "From", "To"}, {})
+		        else Table.PromoteHeaders(Csv.Document(File{0}[Content],
+		            [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = true]),
+		    ToDate = (t) => if t = null or t = "" then null else Date.FromText(t, [Format = "yyyy-MM-dd", Culture = "en-US"]),
+		    Typed = Table.TransformColumns(Table.SelectColumns(Source, {"RoomAddress", "From", "To"}, MissingField.UseNull), {
+		        {"RoomAddress", Text.Lower, type text}, {"From", ToDate, type nullable date}, {"To", ToDate, type nullable date}}),
+		    Result = Table.Buffer(Typed)
+		in
+		    Result
+	lineageTag: 4f692a9c-517d-4ac3-a1fe-3e1a45a78b60
+
+	annotation PBI_ResultType = Table
+
+expression IsUnavailable =
+		(room as text, d as date) as logical =>
+		    not Table.IsEmpty(Table.SelectRows(Unavailable, each [RoomAddress] = room
+		        and ([From] = null or d >= [From]) and ([To] = null or d <= [To])))
+	lineageTag: aeb894b5-7dde-40c3-b824-166ad2d43ad5
+
+	annotation PBI_ResultType = Function
+

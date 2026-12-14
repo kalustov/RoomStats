@@ -1,0 +1,30 @@
+table Rooms
+	lineageTag: e6596645-1ca3-4811-8efb-546c60fb2c36
+
+	column RoomAddress
+		dataType: string
+		lineageTag: 96952e40-ecf8-4f6d-870e-c1cc9850940f
+		summarizeBy: none
+		sourceColumn: RoomAddress
+
+		annotation SummarizationSetBy = Automatic
+
+	column Room
+		dataType: string
+		lineageTag: 15b2597f-5c27-4229-aae5-ca4d76cb6048
+		summarizeBy: none
+		sourceColumn: Room
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Rooms = m
+		mode: import
+		source =
+				let
+				    Result = Table.Distinct(Table.SelectColumns(RoomUnits, {"RoomAddress", "Room"}), {"RoomAddress"}),
+				    Typed = Table.TransformColumnTypes(Result, {{"RoomAddress", type text}, {"Room", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,69 @@
+table _Measures
+	lineageTag: 7aa26b1b-110f-41a7-90ee-a02589b50651
+
+	measure Meetings = COUNTROWS ( Meetings )
+		formatString: 0
+		lineageTag: 880651fe-c285-4a7d-b91b-71fe9e37e2ad
+
+	measure 'Recurring Meetings' = CALCULATE ( [Meetings], Meetings[Recurring] = TRUE () )
+		formatString: 0
+		lineageTag: 01c49e63-bdbb-4967-bb8e-0478e7c817a8
+
+	measure 'All-day Events' = CALCULATE ( [Meetings], Meetings[AllDay] = TRUE () )
+		formatString: 0
+		lineageTag: fcb96f84-db3b-41f3-8df3-169b0f75de3a
+
+	measure 'Busy Hours' = SUM ( Meetings[DurationH] )
+		formatString: 0.0
+		lineageTag: e7b8dcb9-4fbd-4401-ab32-0e2b4851b3d0
+
+	measure 'Busy Work Hours' = SUM ( Meetings[WorkHoursH] )
+		formatString: 0.0
+		lineageTag: a65311e5-4bae-4058-8ac1-ba0942667bf0
+
+	measure 'Available Work Hours' = SUM ( RoomDays[AvailableH] )
+		formatString: 0.0
+		lineageTag: 62425c44-e905-48ae-a0f7-63173481cd8e
+
+	measure Utilization = DIVIDE ( [Busy Work Hours], [Available Work Hours] )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: e6c77848-2a4c-4ab9-a5c6-b5492960677d
+
+	measure 'Avg Duration (h)' = DIVIDE ( [Busy Hours], [Meetings] )
+		formatString: 0.0
+		lineageTag: cdc6d26e-fff6-4ba7-b93e-5cd9240f3642
+
+	measure 'Meetings per Room-Day' = DIVIDE ( [Meetings], COUNTROWS ( RoomDays ) )
+		formatString: 0.0
+		lineageTag: 39cbc907-acac-4ff0-a5b2-1f4471b26e83
+
+	measure 'Avg Attendees' = CALCULATE ( AVERAGE ( Meetings[Attendees] ), Meetings[AllDay] = FALSE () )
+		formatString: 0.0
+		lineageTag: ed2d061d-c073-4e46-be1c-f3f31c6eeb5c
+
+	measure 'Max Attendees' = MAX ( Meetings[Attendees] )
+		formatString: 0
+		lineageTag: 8767ce61-ad7e-494d-a8dc-7c92b6426971
+
+	measure 'Unique Organizers' = DISTINCTCOUNT ( Meetings[Organizer] )
+		formatString: 0
+		lineageTag: cea7bd4a-1689-4d2f-bed7-0c7965c4b3bb
+
+	measure 'Rooms Used' = DISTINCTCOUNT ( Meetings[RoomAddress] )
+		formatString: 0
+		lineageTag: 88fbd220-dd84-41eb-8618-e18a2c26dde4
+
+	measure 'Data As Of' = "Data as of " & FORMAT ( MAX ( DataAsOf[DataAsOf] ), "d mmm yyyy" )
+		lineageTag: c154f949-8807-44c2-a0ce-ddee35769c9d
+
+	partition _Measures = m
+		mode: import
+		source =
+				let
+				  Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i44FAA==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Column1 = _t]),
+				    #"Removed Columns" = Table.RemoveColumns(Source,{"Column1"})
+				in
+				  #"Removed Columns"
+
+	annotation PBI_ResultType = Table
+

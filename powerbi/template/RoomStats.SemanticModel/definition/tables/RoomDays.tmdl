@@ -1,0 +1,57 @@
+table RoomDays
+	lineageTag: ae02299b-cc6c-49e4-bad4-43466e11006f
+
+	column RoomAddress
+		dataType: string
+		isHidden
+		lineageTag: d0129875-77ab-4bb8-a721-0a73744ac641
+		summarizeBy: none
+		sourceColumn: RoomAddress
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column Date
+		dataType: dateTime
+		isHidden
+		formatString: Long Date
+		lineageTag: 430535a2-5892-414a-b2e1-dc802e973354
+		summarizeBy: none
+		sourceColumn: Date
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column AvailableH
+		dataType: double
+		isHidden
+		lineageTag: 55fb3cb8-9550-46f4-8151-d19395197dfe
+		summarizeBy: sum
+		sourceColumn: AvailableH
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition RoomDays = m
+		mode: import
+		source =
+				let
+				    Hours = WorkEnd - WorkStart,
+				    WorkingDays = Table.SelectColumns(Table.SelectRows(Calendar, each [IsWorkingDay]), {"Date", "Month"}),
+				    Joined = Table.NestedJoin(RoomUnits, {"Month"}, WorkingDays, {"Month"}, "D", JoinKind.Inner),
+				    Expanded = Table.ExpandTableColumn(Joined, "D", {"Date"}),
+				    Available = Table.SelectRows(Expanded, each not IsUnavailable([RoomAddress], [Date])),
+				    WithHours = Table.AddColumn(Available, "AvailableH", each Hours, type number),
+				    Result = Table.TransformColumnTypes(Table.SelectColumns(WithHours, {"RoomAddress", "Date", "AvailableH"}), {{"RoomAddress", type text}, {"Date", type date}})
+				in
+				    Result
+
+	annotation PBI_ResultType = Table
+

@@ -65,14 +65,28 @@ A second group of rooms uses its own settings file:
 
 ## Power BI
 
-`tools\Copy-PowerBI-Data.ps1` copies the collected data to the folder read by a Power BI report
-(`PowerBIDir` in the settings). A regular update:
+`powerbi/template` holds a Power BI report (PBIP) on the collected data: overview, patterns,
+organizers and details pages, utilization per room and day, a "Data as of" footnote. When the
+profile has a `PowerBI` section, `Initialize-Profile.ps1` prepares a copy in
+`powerbi-local\<ReportTitle>\` with your SharePoint site, data folder, report title, footnote and
+theme. Open the `.pbip` file in Power BI Desktop, refresh and publish.
+
+The report reads the data from a SharePoint folder. `tools\Copy-PowerBI-Data.ps1` copies the
+collected data there (`PowerBIDir` in the settings, for example a SharePoint folder added to
+OneDrive with "Add shortcut to My files"). A regular update:
 
 ```powershell
 .\RoomStats.ps1 -All -From 2026-07-01 -To 2026-12-31 -Update; if ($LASTEXITCODE -eq 0) { .\tools\Copy-PowerBI-Data.ps1 }
 ```
 
 The data is copied only when every room and month was read.
+
+Changed the report in Power BI Desktop (pages, visuals, measures)? Save it, close Desktop and
+bring the changes back into the template, without your organization's values:
+
+```powershell
+.\tools\Save-PowerBITemplate.ps1 ..\profiles\my.profile.psd1
+```
 
 ## Before publishing a fork
 

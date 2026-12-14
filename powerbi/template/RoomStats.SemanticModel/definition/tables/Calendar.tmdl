@@ -1,0 +1,109 @@
+table Calendar
+	lineageTag: 68eca1f3-102c-4c25-8588-3d0cae40249e
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: Long Date
+		lineageTag: 6389adac-69fd-4a67-ab05-88bb94766cf3
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 4a0bb830-2880-4c4f-9342-12acbd89ff5b
+		summarizeBy: sum
+		sourceColumn: Year
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		dataType: string
+		lineageTag: 571208c5-1d2f-4c11-b3c8-acf5c71d546d
+		summarizeBy: none
+		sourceColumn: Month
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	column MonthName
+		dataType: string
+		lineageTag: 0221eeb8-263f-4142-8e1e-6ad402916471
+		summarizeBy: none
+		sourceColumn: MonthName
+		sortByColumn: Month
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	column Weekday
+		dataType: string
+		lineageTag: b50c23ca-ab37-4486-baab-195502dc5242
+		summarizeBy: none
+		sourceColumn: Weekday
+		sortByColumn: WeekdayNo
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	column WeekdayNo
+		dataType: int64
+		formatString: 0
+		lineageTag: dd59bbce-90a3-4be6-8f6a-a1bc39e4702e
+		summarizeBy: sum
+		sourceColumn: WeekdayNo
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	column IsHoliday
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: d4b6f3e2-9a6b-42c2-bbf0-96dcf7d3822a
+		summarizeBy: none
+		sourceColumn: IsHoliday
+
+		annotation SummarizationSetBy = Automatic
+
+	column IsWorkingDay
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 7751b536-e28c-486f-b53e-06e7d8c66ac3
+		summarizeBy: none
+		sourceColumn: IsWorkingDay
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Calendar = m
+		mode: import
+		source =
+				let
+				    Months = List.Distinct(RoomUnits[Month]),
+				    ToDate = (m as text) as date => #date(Number.From(Text.Start(m, 4)), Number.From(Text.End(m, 2)), 1),
+				    First = ToDate(List.Min(Months)),
+				    Last = Date.EndOfMonth(ToDate(List.Max(Months))),
+				    Dates = List.Dates(First, Duration.Days(Last - First) + 1, #duration(1, 0, 0, 0)),
+				    HolidayList = List.Buffer(Holidays[Date]),
+				    Base = Table.FromList(Dates, Splitter.SplitByNothing(), type table [Date = date]),
+				    AddYear = Table.AddColumn(Base, "Year", each Date.Year([Date]), Int64.Type),
+				    AddMonth = Table.AddColumn(AddYear, "Month", each Date.ToText([Date], "yyyy-MM"), type text),
+				    AddMonthName = Table.AddColumn(AddMonth, "MonthName", each Date.ToText([Date], "MMM yyyy", "en-US"), type text),
+				    AddWeekday = Table.AddColumn(AddMonthName, "Weekday", each Date.DayOfWeekName([Date], "en-US"), type text),
+				    AddWeekdayNo = Table.AddColumn(AddWeekday, "WeekdayNo", each Date.DayOfWeek([Date], Day.Monday) + 1, Int64.Type),
+				    AddHoliday = Table.AddColumn(AddWeekdayNo, "IsHoliday", each List.Contains(HolidayList, [Date]), type logical),
+				    AddWorking = Table.AddColumn(AddHoliday, "IsWorkingDay", each [WeekdayNo] <= 5 and not [IsHoliday], type logical)
+				in
+				    AddWorking
+
+	annotation PBI_ResultType = Table
+

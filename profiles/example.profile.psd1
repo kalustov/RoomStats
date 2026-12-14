@@ -41,12 +41,16 @@
         PowerBIDir     = '%OneDriveCommercial%\PowerBI-Data\RoomStats'
     }
 
-    # Only for the person who publishes the Power BI report.
+    # Only for the person who publishes the Power BI report: Initialize-Profile.ps1 prepares a
+    # copy of the report in powerbi-local\<ReportTitle>. SiteUrl = SharePoint site of the data
+    # folder; DataPath = path of the folder inside the site (library name first).
     PowerBI = @{
         SiteUrl     = 'https://contoso.sharepoint.com/sites/Facilities'
         DataPath    = 'Shared Documents/PowerBI-Data/RoomStats'
         ReportTitle = 'Contoso HQ - Meeting Room Utilization'
-        Subtitle    = 'Contoso Headquarters'
+        # Text at the start of the footnote on every page; the "Data as of" date follows it.
+        Footnote    = 'Contoso Headquarters | Meeting room utilization | Source: Exchange Online room calendars (RoomStats) | '
+        # Optional Power BI theme (JSON), path relative to this profile. Empty = neutral theme.
         ThemeFile   = ''
     }
 

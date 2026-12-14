@@ -1,0 +1,261 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "0ae4abf929a38e734f89",
+  "position": {
+    "x": 24,
+    "y": 120,
+    "z": 0,
+    "height": 900,
+    "width": 1872,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Rooms"
+                    }
+                  },
+                  "Property": "Room"
+                }
+              },
+              "queryRef": "Rooms.Room",
+              "nativeQueryRef": "Room"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Meetings"
+                    }
+                  },
+                  "Property": "Start"
+                }
+              },
+              "queryRef": "Meetings.Start",
+              "nativeQueryRef": "Start"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Meetings"
+                    }
+                  },
+                  "Property": "End"
+                }
+              },
+              "queryRef": "Meetings.End",
+              "nativeQueryRef": "End"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Meetings"
+                    }
+                  },
+                  "Property": "DurationH"
+                }
+              },
+              "queryRef": "Sum(Meetings.DurationH)",
+              "nativeQueryRef": "DurationH"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Meetings"
+                    }
+                  },
+                  "Property": "WorkHoursH"
+                }
+              },
+              "queryRef": "Sum(Meetings.WorkHoursH)",
+              "nativeQueryRef": "WorkHoursH"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Meetings"
+                    }
+                  },
+                  "Property": "Organizer"
+                }
+              },
+              "queryRef": "Meetings.Organizer",
+              "nativeQueryRef": "Organizer"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Meetings"
+                    }
+                  },
+                  "Property": "Attendees"
+                }
+              },
+              "queryRef": "Sum(Meetings.Attendees)",
+              "nativeQueryRef": "Attendees"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Meetings"
+                    }
+                  },
+                  "Property": "Recurring"
+                }
+              },
+              "queryRef": "Meetings.Recurring",
+              "nativeQueryRef": "Recurring"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Meetings"
+                    }
+                  },
+                  "Property": "AllDay"
+                }
+              },
+              "queryRef": "Meetings.AllDay",
+              "nativeQueryRef": "AllDay"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Meetings"
+                  }
+                },
+                "Property": "Start"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
+      }
+    },
+    "objects": {
+      "columnHeaders": [
+        {
+          "properties": {
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "14D"
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "values": [
+        {
+          "properties": {
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "14D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "169.9310326494129D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Rooms.Room"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "221.62069092382177D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Meetings.Start"
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'All Meetings'"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "20D"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

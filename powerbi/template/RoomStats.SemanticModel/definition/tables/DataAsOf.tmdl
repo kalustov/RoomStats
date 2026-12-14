@@ -1,0 +1,29 @@
+table DataAsOf
+	lineageTag: ba12f480-0ce3-4c99-b7f1-55ad1dc2d8e9
+
+	column DataAsOf
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: cc944c71-6f99-40a9-b028-878d758173e2
+		summarizeBy: none
+		sourceColumn: DataAsOf
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DataAsOf = m
+		mode: import
+		source =
+				let
+				    FinalTimes = Final[ReadAt],
+				    RunTimes = List.Combine(List.Transform(Runs[Progress], (p) =>
+				        List.Transform(Record.FieldValues(p[Units]), (u) =>
+				            if Record.FieldOrDefault(u, "Status") = "done" and Record.FieldOrDefault(u, "CompletedAt") <> null
+				            then try DateTime.FromText(Text.From(u[CompletedAt]), [Format = "yyyy-MM-ddTHH:mm:ss", Culture = "en-US"]) otherwise null
+				            else null))),
+				    AsOf = List.Max(List.RemoveNulls(FinalTimes & RunTimes)),
+				    Result = #table(type table [DataAsOf = nullable datetime], {{AsOf}})
+				in
+				    Result
+
+	annotation PBI_ResultType = Table
+

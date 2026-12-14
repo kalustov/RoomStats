@@ -1,0 +1,16 @@
+relationship AutoDetected_9d7d4150-6c5e-4bbc-8fec-237bfabe56c9
+	fromColumn: RoomDays.RoomAddress
+	toColumn: Rooms.RoomAddress
+
+relationship AutoDetected_957cc8ca-7f69-4359-b5df-af2ea0b1b5d5
+	fromColumn: Meetings.RoomAddress
+	toColumn: Rooms.RoomAddress
+
+relationship 8fccfb65-924e-f799-4c94-8f098a05bddc
+	fromColumn: Meetings.Date
+	toColumn: Calendar.Date
+
+relationship aa40a078-7ef7-888c-4130-e9e138389988
+	fromColumn: RoomDays.Date
+	toColumn: Calendar.Date
+

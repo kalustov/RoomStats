@@ -1,0 +1,97 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 152,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 951.38305001469371,
+            "y": 8
+          },
+          "nodeIndex": "Calendar",
+          "nodeLineageTag": "68eca1f3-102c-4c25-8588-3d0cae40249e",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 4
+        },
+        {
+          "location": {
+            "x": 618.38305001469359,
+            "y": -39
+          },
+          "nodeIndex": "Meetings",
+          "nodeLineageTag": "9ec13ab8-8db2-4073-bb63-acd860b67889",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 1
+        },
+        {
+          "location": {
+            "x": 0,
+            "y": 248.98511077959876
+          },
+          "nodeIndex": "RoomDays",
+          "nodeLineageTag": "ae02299b-cc6c-49e4-bad4-43466e11006f",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 2
+        },
+        {
+          "location": {
+            "x": 334.20156119318517,
+            "y": 79.844697959845433
+          },
+          "nodeIndex": "Rooms",
+          "nodeLineageTag": "e6596645-1ca3-4811-8efb-546c60fb2c36",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 3
+        },
+        {
+          "location": {
+            "x": 1235.3830500146937,
+            "y": 167.99255538979938
+          },
+          "nodeIndex": "_Measures",
+          "nodeLineageTag": "7aa26b1b-110f-41a7-90ee-a02589b50651",
+          "size": {
+            "height": 104,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {},
+          "nodeIndex": "DataAsOf",
+          "nodeLineageTag": "ba12f480-0ce3-4c99-b7f1-55ad1dc2d8e9",
+          "size": {
+            "height": 104,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

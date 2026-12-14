@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.1 — 2026-12-14
+
+- Power BI report template in `powerbi/template` (PBIP): pages Overview, Patterns, Organizers and
+  Details, utilization per room and day, unavailable periods, "Data as of" footnote, neutral theme.
+- `Initialize-Profile.ps1`: the `PowerBI` section of a profile (`SiteUrl`, `DataPath`,
+  `ReportTitle`, `Footnote`, `ThemeFile`) prepares a copy of the report in
+  `powerbi-local\<ReportTitle>\`; an earlier copy is moved to `powerbi-local\_backup`.
+- New `tools\Save-PowerBITemplate.ps1`: brings changes made in Power BI Desktop back into the
+  template, replacing the profile's values by placeholders and checking the result with
+  `Test-PublicTree.ps1` before the template is changed.
+- Fixed: `Initialize-Profile.ps1` stopped on an empty hashtable in a profile (for example
+  `Holidays = @{}`).
+
 ## 1.5.0 — 2026-12-14
 
 First public release.

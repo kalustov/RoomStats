@@ -1,0 +1,180 @@
+table Meetings
+	lineageTag: 9ec13ab8-8db2-4073-bb63-acd860b67889
+
+	column RoomAddress
+		dataType: string
+		lineageTag: 7dc72cf5-9a30-41d1-82e3-8da4632d361d
+		summarizeBy: none
+		sourceColumn: RoomAddress
+
+		annotation SummarizationSetBy = Automatic
+
+	column Start
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 6205a3e4-c29b-4c7b-b0c4-2e4e79bfb5b6
+		summarizeBy: none
+		sourceColumn: Start
+
+		annotation SummarizationSetBy = Automatic
+
+	column End
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: c7a6207b-78f9-4a0b-8a3f-5f93de964179
+		summarizeBy: none
+		sourceColumn: End
+
+		annotation SummarizationSetBy = Automatic
+
+	column AllDay
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 0a95c4a3-997c-47a7-af6a-cff22e2dd6ea
+		summarizeBy: none
+		sourceColumn: AllDay
+
+		annotation SummarizationSetBy = Automatic
+
+	column Recurring
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 0bea1c75-1b0e-44f3-9388-227c6cc68006
+		summarizeBy: none
+		sourceColumn: Recurring
+
+		annotation SummarizationSetBy = Automatic
+
+	column BusyStatus
+		dataType: string
+		lineageTag: 412fa361-72a2-4bab-9e67-447c2393f69e
+		summarizeBy: none
+		sourceColumn: BusyStatus
+
+		annotation SummarizationSetBy = Automatic
+
+	column Organizer
+		dataType: string
+		lineageTag: ebf1fd4c-f5a0-40db-ba58-703d7dc2ad47
+		summarizeBy: none
+		sourceColumn: Organizer
+
+		annotation SummarizationSetBy = Automatic
+
+	column Attendees
+		dataType: int64
+		formatString: 0
+		lineageTag: cc3e939a-e3b6-4dd0-870a-cfe1fef10bee
+		summarizeBy: sum
+		sourceColumn: Attendees
+
+		annotation SummarizationSetBy = Automatic
+
+	column Date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 0512da0f-17d6-4ef2-92b7-48d943f83736
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column StartHour
+		dataType: int64
+		formatString: 0
+		lineageTag: 257a257d-6e95-496f-9410-fbfe43c896e2
+		summarizeBy: sum
+		sourceColumn: StartHour
+
+		annotation SummarizationSetBy = Automatic
+
+	column DurationH
+		dataType: double
+		lineageTag: 05f99727-afb8-4a45-8fa4-33f352881ec0
+		summarizeBy: sum
+		sourceColumn: DurationH
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column WorkHoursH
+		dataType: double
+		lineageTag: 7ed3563d-2492-4953-b51f-7778fee70852
+		summarizeBy: sum
+		sourceColumn: WorkHoursH
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition Meetings = m
+		mode: import
+		source =
+				let
+				    HolidayList = List.Buffer(Holidays[Date]),
+				    WS = #duration(0, WorkStart, 0, 0),
+				    WE = #duration(0, WorkEnd, 0, 0),
+				
+				    // Hours of a meeting inside the working day on working days (Mon-Fri, not a holiday)
+				    WorkHours = (s as datetime, e as datetime) as number =>
+				        let
+				            Days = List.Dates(DateTime.Date(s), Duration.Days(DateTime.Date(e) - DateTime.Date(s)) + 1, #duration(1, 0, 0, 0)),
+				            PerDay = List.Transform(Days, (d) =>
+				                if Date.DayOfWeek(d, Day.Monday) >= 5 or List.Contains(HolidayList, d) then 0
+				                else
+				                    let
+				                        dayStart = DateTime.From(d) + WS,
+				                        dayEnd = DateTime.From(d) + WE,
+				                        a = if s > dayStart then s else dayStart,
+				                        b = if e < dayEnd then e else dayEnd
+				                    in
+				                        if b > a then Duration.TotalHours(b - a) else 0)
+				        in
+				            List.Sum(PerDay),
+				
+				    // CSV files from out\run_*\data
+				    DataFolders = Table.AddColumn(Runs, "Files", each
+				        let d = Table.SelectRows([Content], (r) => r[Name] = "data")
+				        in if Table.IsEmpty(d) then null
+				           else Table.SelectColumns(d{0}[Content], {"Name", "Extension", "Date modified", "Content"})),
+				    Files = Table.Combine(List.RemoveNulls(DataFolders[Files])),
+				    RunCsv = Table.AddColumn(Table.SelectRows(Files, each [Extension] = ".csv"), "Priority", each 1, Int64.Type),
+				    // Final months (out\final\v1) have the same file names and win over run folders
+				    FinalCsv = Table.FromRecords(Table.TransformRows(Final, (r) =>
+				        [Name = r[Name], Extension = ".csv", #"Date modified" = null, Content = r[Data], Priority = 0])),
+				    // Empty schema first: the columns exist even when there are no files
+				    Schema = #table(type table [Name = text, Extension = text, #"Date modified" = nullable datetime,
+				        Content = binary, Priority = Int64.Type], {}),
+				    CsvFiles = Table.Combine({Schema, FinalCsv, RunCsv}),
+				    // Final month first; among runs, the newest file
+				    Newest = Table.Distinct(Table.Buffer(Table.Sort(CsvFiles,
+				        {{"Priority", Order.Ascending}, {"Date modified", Order.Descending}})), {"Name"}),
+				    Parsed = Table.AddColumn(Newest, "Data", each Table.PromoteHeaders(
+				        Csv.Document([Content], [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				        [PromoteAllScalars = true])),
+				    Rows = Table.ExpandTableColumn(Table.SelectColumns(Parsed, {"Data"}), "Data",
+				        {"RoomAddress", "Start", "End", "AllDay", "Recurring", "BusyStatus", "Organizer", "Attendees"}),
+				    // A month without meetings is a file with a header only; expanding it gives one empty row
+				    NonEmpty = Table.SelectRows(Rows, each [Start] <> null and [Start] <> ""),
+				    Blanks = Table.ReplaceValue(NonEmpty, "", null, Replacer.ReplaceValue, {"Attendees"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {
+				        {"Start", type datetime}, {"End", type datetime}, {"Attendees", Int64.Type},
+				        {"BusyStatus", type text}, {"Organizer", type text}}, "en-US"),
+				    Flags = Table.TransformColumns(Typed, {
+				        {"RoomAddress", Text.Lower, type text},
+				        {"AllDay", each _ = "1", type logical},
+				        {"Recurring", each _ = "1", type logical}}),
+				    AddDate = Table.AddColumn(Flags, "Date", each DateTime.Date([Start]), type date),
+				    // Meetings on days when the room was unavailable (e.g. a maintenance booking) are not counted
+				    Counted = Table.SelectRows(AddDate, each not IsUnavailable([RoomAddress], [Date])),
+				    AddHour = Table.AddColumn(Counted, "StartHour", each Time.Hour(DateTime.Time([Start])), Int64.Type),
+				    AddDuration = Table.AddColumn(AddHour, "DurationH", each Duration.TotalHours([End] - [Start]), type number),
+				    AddWork = Table.AddColumn(AddDuration, "WorkHoursH", each WorkHours([Start], [End]), type number)
+				in
+				    AddWork
+
+	annotation PBI_ResultType = Table
+
